@@ -73,12 +73,12 @@ growth_rate = function(x, grate_type = 'std', ...){
 # --- 2.1.1 Previous Info --- #
 
 # Ipeadata
-cod_ipeadata_mseries = c('BM12_PIB12', 'FUNCEX12_XVT12', 'SECEX12_MVTOT12', 'BM12_ERV12', 'PRECOS12_IPCA12', 'PAN12_TJOVER12')
-name_ipeadata_mseries = c('pib_nom', 'export', 'import', 'tx_cambio_venda', 'ipca', 'tx_jur')
+cod_ipeadata_mseries = c('BM12_PIB12', 'FUNCEX12_XVT12', 'FUNCEX12_MDVT12', 'PRECOS12_IPCA12', 'PAN12_TJOVER12')
+name_ipeadata_mseries = c('pib', 'export', 'import', 'ipca', 'tx_jur')
 
 # SGS Bacen
-cod_bacen_mseries = c('28561', '4649', '28763', '4449', '11428', '11752', '5793', '3698', '4380')
-name_bacen_mseries = c('uci_dessaz', 'res_prim', 'empregos', 'inf_adm', 'inf_livre', 'tx_cambio_real', 'nfsp_spub_acum_pib%', 'tx_cambio_venda', 'pib_nom')
+cod_bacen_mseries = c('4449', '11428', '11752', '5793', '3698', '4380', '433')
+name_bacen_mseries = c('inf_adm', 'inf_livre', 'tx_cambio_real', 'nfsp_spub_acum_pib%', 'tx_cambio_venda', 'pib_nom', 'inf_ipca')
 
 # Sidra Ibge
 sidra_query_list = vector(mode = 'list')
@@ -92,7 +92,7 @@ indicador = 'IPCA'
 
 # --- 2.1.2 Extraction --- #
 ipeadata_mdataset = ipeadata_query(cod_ipeadata_mseries, name_ipeadata_mseries, as.character(2010:2025))
-ipeadata_mdataset = ipeadata_mdataset %>% mutate('ipca_inf' = (ipca/lag(ipca) - 1)*100)
+ipeadata_mdataset = ipeadata_mdataset %>% mutate('inf_ipca' = (ipca/lag(ipca) - 1)*100)
 bacen_mdataset = bacen_query(cod_bacen_mseries, name_bacen_mseries, '01/01/2010', '31/12/2025')
 bacen_mdataset[c(-1)] = lapply(X = bacen_mdataset[c(-1)], FUN = as.numeric)
 sidra_mdataset = sidra_query(sidra_query_list, TRUE)
