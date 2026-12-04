@@ -73,12 +73,12 @@ growth_rate = function(x, grate_type = 'std', ...){
 # --- 2.1.1 Previous Info --- #
 
 # Ipeadata
-cod_ipeadata_mseries = c('BM12_PIB12', 'FUNCEX12_XVT12', 'FUNCEX12_MDVT12', 'PRECOS12_IPCA12', 'PAN12_TJOVER12')
-name_ipeadata_mseries = c('pib', 'export', 'import', 'ipca', 'tx_jur')
+cod_ipeadata_mseries = c('BM12_PIB12', 'PRECOS12_IPCA12', 'FUNCEX12_XVT12', 'FUNCEX12_MDVT12', 'PAN12_TJOVER12','FUNCEX12_XPT12', 'FUNCEX12_MDPT12', 'PNADC12_TDESOC12')
+name_ipeadata_mseries = c('pib', 'ipca', 'export', 'import', 'tx_jur', 'export_preco', 'import_preco', 'tx_desocup')
 
 # SGS Bacen
-cod_bacen_mseries = c('4449', '11428', '11752', '5793', '3698', '4380', '433')
-name_bacen_mseries = c('inf_adm', 'inf_livre', 'tx_cambio_real', 'nfsp_spub_acum_pib%', 'tx_cambio_venda', 'pib_nom', 'inf_ipca')
+cod_bacen_mseries = c('4380', '433', '4449', '11428', '11752', '5793', '24369')
+name_bacen_mseries = c('pib', 'inf_ipca', 'inf_adm', 'inf_livre', 'tx_cambio_real', 'nfsp_spub_acum_pib%', 'tx_desocup')
 
 # Sidra Ibge
 sidra_query_list = vector(mode = 'list')
@@ -137,9 +137,8 @@ name_ipeadata_qseries = c('cons_familias', 'cons_governo', 'fbcf')
 # Sidra Ibge
 sidra_query_list = vector(mode = 'list')
 sidra_query_list[['pib_nom']] = list(table = '2072', time_interval = '201001-202504', variables = '933', territorial_level = 'n1/all', headers = FALSE)
-sidra_query_list[['sal_medio_nom']] = list(table = '6470', time_interval = '201001-202504', variables = '5934', territorial_level = 'n1/all', headers = FALSE)
+sidra_query_list[['rend_medio_nom']] = list(table = '6470', time_interval = '201001-202504', variables = '5934', territorial_level = 'n1/all', headers = FALSE)
 sidra_query_list[['taxa_part']] = list(table = '6461', time_interval = '201001-202504', variables = '4096', territorial_level = 'n1/all', headers = FALSE)
-sidra_query_list[['rend_med_nom']] = list(table = '6469', time_interval = '201001-202504', variables = '5931', territorial_level = 'n1/all', headers = FALSE)
 
 # --- 2.2.2 Extraction --- #
 ipeadata_qdataset = ipeadata_query(cod_ipeadata_qseries, name_ipeadata_qseries, as.character(2010:2025))
