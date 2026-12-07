@@ -18,6 +18,7 @@ source('https://raw.githubusercontent.com/paulo-icaro/Bacen_Focus_Survey_API/mai
 source('https://raw.githubusercontent.com/paulo-icaro/Variables_Frequency_Transforming/refs/heads/main/variables_frequency_transforming.R')
 library(tidyr)
 library(mFilter)
+library(seasonal)
 
 # -------------------------------- #
 # --- 1.1 Growth Rate Function --- # 
@@ -77,12 +78,12 @@ cod_ipeadata_mseries = c('BM12_PIB12', 'PRECOS12_IPCA12', 'FUNCEX12_XVT12', 'FUN
 name_ipeadata_mseries = c('pib', 'ipca', 'export', 'import', 'tx_jur', 'export_preco', 'import_preco', 'tx_desocup')
 
 # SGS Bacen
-cod_bacen_mseries = c('4380', '433', '4449', '11428', '11752', '5793', '24369')
-name_bacen_mseries = c('pib', 'inf_ipca', 'inf_adm', 'inf_livre', 'tx_cambio_real', 'nfsp_spub_acum_pib%', 'tx_desocup')
+cod_bacen_mseries = c('4380', '433', '4449', '11428', '11752', '5793', '24369', '28763')
+name_bacen_mseries = c('pib', 'inf_ipca', 'inf_adm', 'inf_livre', 'tx_cambio_real', 'nfsp_spub_acum_pib%', 'tx_desocup', 'emprego')
 
 # Sidra Ibge
 sidra_query_list = vector(mode = 'list')
-sidra_query_list[['inf_acum_3m']] = list(table = '1737', time_interval = '201001-202512', variables = '2263', territorial_level = 'n1/all', headers = FALSE)
+sidra_query_list[['inf_ipca_ibge']] = list(table = '1737', time_interval = '201001-202512', variables = '2263', territorial_level = 'n1/all', headers = FALSE)
 
 # Bacen Olinda
 expectation = 'ExpectativaMercadoMensais'
@@ -92,16 +93,25 @@ indicador = 'IPCA'
 
 # --- 2.1.2 Extraction --- #
 ipeadata_mdataset = ipeadata_query(cod_ipeadata_mseries, name_ipeadata_mseries, as.character(2010:2025))
-ipeadata_mdataset = ipeadata_mdataset %>% mutate('inf_ipca' = (ipca/lag(ipca) - 1)*100)
+ipeadata_mdataset = ipeadata_mdataset %>% 
+  mutate('inf_ipca' = (ipca/lag(ipca) - 1)*100,
+         'inf_export' = (export_preco/lag(export_preco) - 1)*100,
+         'inf_import' = (import_preco/lag(import_preco) - 1)*100)
+
 bacen_mdataset = bacen_query(cod_bacen_mseries, name_bacen_mseries, '01/01/2010', '31/12/2025')
 bacen_mdataset[c(-1)] = lapply(X = bacen_mdataset[c(-1)], FUN = as.numeric)
+
 sidra_mdataset = sidra_query(sidra_query_list, TRUE)
+sidra_mdataset[c(-1)] = lapply(X = sidra_mdataset[c(-1)], FUN = as.numeric)
+
 bacen_focus_mdataset = bacen_focus_query(expectation_type = expectation, sample_top = 10, series_name = indicador, fields = fields)
+
 
 # --- 2.1.3 Date Adjustment --- #
 ipeadata_mdataset = ipeadata_mdataset %>% mutate(data = as.Date(data))
 bacen_mdataset = bacen_mdataset %>% mutate(data = as.Date(data, tryFormats = c('%d/%m/%Y')))
 sidra_mdataset = sidra_mdataset %>% mutate(data = as.Date(paste0(substr(data, 1, 4), '-', substr(data, 5, 6), '-01')))
+
 
 # --- 2.2.4 Focus Final Expectation Series --- #
 bacen_focus_mdataset =
@@ -120,6 +130,7 @@ bacen_focus_mdataset =
   rename(data = DataReferencia, inf_expect = Mediana)
 
 
+
 # -------------------- #
 # --- 2.2 Quartely --- #
 # -------------------- #
@@ -130,20 +141,18 @@ bacen_focus_mdataset =
 cod_ipeadata_qseries = c('SCN104_CFPPN104', 'SCN104_CFGGN104', 'SCN104_FBKFN104')
 name_ipeadata_qseries = c('cons_familias', 'cons_governo', 'fbcf')
 
-# SGS Bacen
-#cod_bacen_quartely_series = c('1344')
-#name_bacen_quartely_series = c('uci')
-
 # Sidra Ibge
 sidra_query_list = vector(mode = 'list')
-sidra_query_list[['pib_nom']] = list(table = '2072', time_interval = '201001-202504', variables = '933', territorial_level = 'n1/all', headers = FALSE)
-sidra_query_list[['rend_medio_nom']] = list(table = '6470', time_interval = '201001-202504', variables = '5934', territorial_level = 'n1/all', headers = FALSE)
+sidra_query_list[['pib']] = list(table = '2072', time_interval = '201001-202504', variables = '933', territorial_level = 'n1/all', headers = FALSE)
+sidra_query_list[['rend_medio']] = list(table = '6470', time_interval = '201001-202504', variables = '5934', territorial_level = 'n1/all', headers = FALSE)
 sidra_query_list[['taxa_part']] = list(table = '6461', time_interval = '201001-202504', variables = '4096', territorial_level = 'n1/all', headers = FALSE)
+
 
 # --- 2.2.2 Extraction --- #
 ipeadata_qdataset = ipeadata_query(cod_ipeadata_qseries, name_ipeadata_qseries, as.character(2010:2025))
+
 sidra_qdataset = sidra_query(sidra_query_list, TRUE)
-#bacen_qdataset = bacen_query(cod_bacen_quartely_series, name_bacen_quartely_series, '01/01/2010', '31/12/2025')
+sidra_qdataset[c(-1)] = lapply(X = sidra_qdataset[c(-1)], FUN = as.numeric)
 
 
 # --- 2.2.3 Date Adjustment --- #
@@ -155,10 +164,9 @@ sidra_qdataset =
                                  substr(data, 5, 6) == '02' ~ '-06-01',
                                  substr(data, 5, 6) == '03' ~ '-09-01',
                                  .default = '-12-01'))))
-#bacen_qdataset = bacen_qdataset %>% mutate(data = as.Date(data, tryFormats = c('%d/%m/%Y')))
 
-  
-  
+
+
 # ------------------ #
 # --- 2.3 Yearly --- #
 # ------------------ #
@@ -166,7 +174,7 @@ sidra_qdataset =
 # --- 2.3.1 Previous Info --- #
 
 # SGS Bacen
-cod_bacen_yseries =  c('13521')
+cod_bacen_yseries = c('13521')
 name_bacen_yseries = c('meta_inf')
 
 
@@ -177,7 +185,6 @@ bacen_ydataset[c(-1)] = lapply(X = bacen_ydataset[c(-1)], FUN = as.numeric)
 
 # --- 2.3.3 Data Adjustment --- #
 bacen_ydataset = bacen_ydataset %>% mutate(data = as.Date(data, tryFormats = c('%d/%m/%Y')))
-#bacen_ydataset = bacen_ydataset %>% mutate(data = paste0(substr(data, 1, 4), '_Q', substr(data, 7, 7)))
 
 
 # --- 2.3.4 Frequency Conversion --- #
@@ -190,23 +197,22 @@ bacen_ydataset = bacen_ydataset |> mutate(meta_inf = ((1+meta_inf/100)**(1/4) -1
 # =================================== #
 
 # Ipeadata #
-db_transform_ipeadata_qsum = cumulative_transform('sum', 'quartely', ipeadata_mdataset[c(1:4)], change_date_format = FALSE)
-db_transform_ipeadata_qend = cumulative_transform('final_period', 'quartely', ipeadata_mdataset[c(1,6)], change_date_format = FALSE)
-db_transform_ipeadata_qcumrate = cumulative_transform('cumulative_rate', 'quartely', ipeadata_mdataset[c(1,7,8)], change_date_format = FALSE)
-db_transform_ipeadata_qmean = cumulative_transform('mean', 'quartely', ipeadata_mdataset[c(1,5)], change_date_format = FALSE)
+db_transform_ipeadata_qsum = cumulative_transform('sum', 'quartely', ipeadata_mdataset[c(1,2,4,5)], change_date_format = FALSE)
+db_transform_ipeadata_qend = cumulative_transform('final_period', 'quartely', ipeadata_mdataset[c(1,9)], change_date_format = FALSE)
+db_transform_ipeadata_qcumrate = cumulative_transform('cumulative_rate', 'quartely', ipeadata_mdataset[c(1,6,10,11,12)], change_date_format = FALSE)
 db_transform_ipeadata_qnone = cumulative_transform('none', 'quartely', ipeadata_qdataset, change_date_format = FALSE)
 
+
 # Bacen #
-db_transform_bacen_qsum = cumulative_transform('sum', 'quartely', bacen_mdataset[c(1,10)], change_date_format = FALSE)
-db_transform_bacen_qend = cumulative_transform('final_period', 'quartely', bacen_mdataset[c(1,4,7,8)], change_date_format = FALSE)
-db_transform_bacen_qcumrate = cumulative_transform('cumulative_rate', 'quartely', bacen_mdataset[c(1,5,6)], change_date_format = FALSE)
-db_transform_bacen_qmean = cumulative_transform('mean', 'quartely', bacen_mdataset[c(1,9)], change_date_format = FALSE)
+db_transform_bacen_qsum = cumulative_transform('sum', 'quartely', bacen_mdataset[c(1,2)], change_date_format = FALSE)
+db_transform_bacen_qend = cumulative_transform('final_period', 'quartely', bacen_mdataset[c(1,7,8,9)], change_date_format = FALSE)
+db_transform_bacen_qcumrate = cumulative_transform('cumulative_rate', 'quartely', bacen_mdataset[c(1,3,4,5)], change_date_format = FALSE)
+db_transform_bacen_qmean = cumulative_transform('mean', 'quartely', bacen_mdataset[c(1,6)], change_date_format = FALSE)
 db_transform_bacen_qnone = cumulative_transform('none', 'quartely', bacen_ydataset, change_date_format = FALSE)
 db_transform_bacen_focus_qcumrate = cumulative_transform('cumulative_rate', 'quartely', bacen_focus_mdataset, change_date_format = FALSE)
 
 # Sidra #
 db_transform_sidra_qend = cumulative_transform('final_period', 'quartely', sidra_mdataset[c(1,2)], change_date_format = FALSE)
-db_transform_sidra_qnone = cumulative_transform('none', 'quartely', sidra_qdataset, change_date_format = FALSE)
 
 
 
@@ -219,7 +225,6 @@ db_ipea =
   db_transform_ipeadata_qsum |> 
   left_join(y = db_transform_ipeadata_qend, by = 'data') |> 
   left_join(y = db_transform_ipeadata_qcumrate, by = 'data') |> 
-  left_join(y = db_transform_ipeadata_qmean, by = 'data') |> 
   left_join(y = db_transform_ipeadata_qnone, by = 'data')
 
 names(db_ipea)[names(db_ipea) != 'data'] = paste0(names(db_ipea)[names(db_ipea) != 'data'], '_ipea')
@@ -248,17 +253,42 @@ samba_base_dataset = left_join(x = samba_base_dataset, y = db_ibge, by = 'data')
 
 
 
+# ============================== #
+# === 5. Seasonal Adjustment === #
+# ============================== #
+samba_base_dataset_ts = ts(data = samba_base_dataset[c(-1)], start = c(2010,1), frequency = 4)
+samba_base_dataset_adj =
+  samba_base_dataset %>%
+  mutate(
+    pib_ipea = final(seas(samba_base_dataset_ts[,1])),
+    pib_bacen = final(seas(samba_base_dataset_ts[,12])),
+    pib_ibge = final(seas(samba_base_dataset_ts[,23])),
+    cons_familias_ipea = final(seas(samba_base_dataset_ts[,9])),
+    fcbf = final(seas(samba_base_dataset_ts[,11])),
+    cons_governo_ipea = final(seas(samba_base_dataset_ts[,10])),
+    export_ipea = final(seas(samba_base_dataset_ts[,2])),
+    import_ipea = final(seas(samba_base_dataset_ts[,3])),
+    emprego_bacen = final(seas(samba_base_dataset_ts[,15])),
+    rend_medio_ibge = final(seas(samba_base_dataset_ts[,24])),
+    inf_ipca_ipea = final(seas(samba_base_dataset_ts[,6])),
+    inf_ipca_bacen = final(seas(samba_base_dataset_ts[,16])),
+    inf_ipca_ibge = final(seas(samba_base_dataset_ts[,22])),
+    inf_adm_bacen = final(seas(samba_base_dataset_ts[,17])),
+    inf_livre_bacen = final(seas(samba_base_dataset_ts[,18])))
+
+
+
 # =============================================== #
-# === 5. Hodrick-Prescott Filter - Output Gap === #
+# === 6. Output Gap - Hodrick-Prescott Filter === #
 # =============================================== #
-pib_ts = ts(data = samba_base_dataset$pib_nom_ipea, start = c(2010,1), frequency = 4)
+pib_ts = ts(data = samba_base_dataset$pib_ipea, start = c(2010,1), frequency = 4)
 hp = hpfilter(x  = log(pib_ts), freq = 1600, type = 'lambda')
 output_gap = bind_cols(hiato_pib = hp$cycle)
 
 
 
 # ====================== #
-# === 6. Growth Rate === #
+# === 7. Growth Rate === #
 # ====================== #
 samba_grate_dataset = growth_rate(x = samba_base_dataset, grate_type = 'std', c(2, 3, 4, 9, 10, 11, 12, 13, 22))
 
