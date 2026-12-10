@@ -248,23 +248,25 @@ db_ibge =
 names(db_ibge)[names(db_ibge) != 'data'] = paste0(names(db_ibge)[names(db_ibge) != 'data'], '_ibge')
 
 # --- Combined Dataset --- #
-samba_base_dataset = left_join(x = db_ipea, y = db_bacen, by = 'data')
-samba_base_dataset = left_join(x = samba_base_dataset, y = db_ibge, by = 'data')
+samba_base_dataset_raw = left_join(x = db_ipea, y = db_bacen, by = 'data')
+samba_base_dataset_raw = left_join(x = samba_base_dataset_raw, y = db_ibge, by = 'data')
 
+# --- Dataset Period Adjustment --- #
+samba_base_dataset_raw = samba_base_dataset_raw[-1:-8,]
 
 
 # ============================== #
 # === 5. Seasonal Adjustment === #
 # ============================== #
-samba_base_dataset_ts = ts(data = samba_base_dataset[c(-1)], start = c(2010,1), frequency = 4)
+samba_base_dataset_ts = ts(data = samba_base_dataset_raw[,-1], start = c(2012,1), frequency = 4)
 samba_base_dataset_adj =
-  samba_base_dataset %>%
+  samba_base_dataset_raw %>%
   mutate(
     pib_ipea = final(seas(samba_base_dataset_ts[,1])),
     pib_bacen = final(seas(samba_base_dataset_ts[,12])),
     pib_ibge = final(seas(samba_base_dataset_ts[,23])),
     cons_familias_ipea = final(seas(samba_base_dataset_ts[,9])),
-    fcbf = final(seas(samba_base_dataset_ts[,11])),
+    fcbf_ipea = final(seas(samba_base_dataset_ts[,11])),
     cons_governo_ipea = final(seas(samba_base_dataset_ts[,10])),
     export_ipea = final(seas(samba_base_dataset_ts[,2])),
     import_ipea = final(seas(samba_base_dataset_ts[,3])),
@@ -281,20 +283,21 @@ samba_base_dataset_adj =
 # =============================================== #
 # === 6. Output Gap - Hodrick-Prescott Filter === #
 # =============================================== #
-pib_ts = ts(data = samba_base_dataset$pib_ipea, start = c(2010,1), frequency = 4)
-hp = hpfilter(x  = log(pib_ts), freq = 1600, type = 'lambda')
-output_gap = bind_cols(hiato_pib = hp$cycle)
-
+hp_pib_ipea = hpfilter(x  = log(ts(data = samba_base_dataset_raw$pib_ipea, start = c(2012,1), frequency = 4)), freq = 1600, type = 'lambda')
+hp_pib_bacen = hpfilter(x  = log(ts(data = samba_base_dataset_raw$pib_bacen, start = c(2012,1), frequency = 4)), freq = 1600, type = 'lambda')
+hp_pib_ibge = hpfilter(x  = log(ts(data = samba_base_dataset_raw$pib_ibge, start = c(2012,1), frequency = 4)), freq = 1600, type = 'lambda')
+samba_base_dataset_adj = bind_cols(samba_base_dataset_adj, hiato_ipea = hp_pib_ipea$cycle, hiato_bacen = hp_pib_bacen$cycle, hiato_ibge = hp_pib_ibge$cycle)
+samba_base_dataset_adj = samba_base_dataset_adj |> mutate(across(where(is.ts), as.numeric))
 
 
 # ====================== #
 # === 7. Growth Rate === #
 # ====================== #
-samba_grate_dataset = growth_rate(x = samba_base_dataset, grate_type = 'std', c(2, 3, 4, 9, 10, 11, 12, 13, 22))
+samba_grate_dataset = growth_rate(x = samba_base_dataset_adj, grate_type = 'log', c(2,3,4,10,11,12,13,16,24,25,27))
 
 
 # =================== #
-# === 5. Cleasing === #
+# === 8. Cleasing === #
 # =================== #
 patterns = c('^cod', '^name', '^ipeadata', '^bacen', '^db_transform', '^sidra')
 for(i in seq_along(patterns)){
