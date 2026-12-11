@@ -290,17 +290,16 @@ samba_base_dataset_adj = bind_cols(samba_base_dataset_adj, hiato_ipea = hp_pib_i
 samba_base_dataset_adj = samba_base_dataset_adj |> mutate(across(where(is.ts), as.numeric))
 
 
+
 # ====================== #
 # === 7. Growth Rate === #
 # ====================== #
 samba_grate_dataset = growth_rate(x = samba_base_dataset_adj, grate_type = 'log', c(2,3,4,10,11,12,13,16,24,25,27))
 
 
+
 # =================== #
 # === 8. Cleasing === #
 # =================== #
-patterns = c('^cod', '^name', '^ipeadata', '^bacen', '^db_transform', '^sidra')
-for(i in seq_along(patterns)){
-  rm(list = ls(pattern = patterns[i]))
-}
-rm(patterns, i, cumulative_transform)
+rm(list = ls(pattern = '^cod|^name|^ipeadata|^bacen|^sidra|^db|^hp'))
+rm(i, expectation, fields, indicador)
